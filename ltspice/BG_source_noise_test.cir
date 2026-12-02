@@ -1,0 +1,34 @@
+* B source vs G source : noise injection test for LTspice .noise
+* Purpose: find out which form of the noise current shows up in .noise.
+*   SEL=1 : G source, constant gain                     (form used in APD_S8664-55.lib)
+*   SEL=2 : B source, I = V(n1) * constant               (B source, no node dependence)
+*   SEL=3 : B source, I = V(n1) * sqrt(2q R0 V(opt)) * k  (form of the first, failed version)
+* All three should give the same output noise if the B source is linearised correctly:
+*   i_n = sqrt(2q R0 P) * M * sqrt(F) = 2.05 pA/rtHz  (P=10 nW, R0=0.24 A/W, M=50, F=2.187)
+*   v_n = i_n * RL = 205 nV/rtHz at every frequency   (RL = 100 kohm, noiseless)
+* Run, then View > SPICE Error Log and compare onoise_10k for SEL = 1, 2, 3.
+.param P=10n R0=0.24 M=50 F=2.1867
+.param QE=1.602176634e-19 KB=1.380649e-23 TK=300.15
+.param EN1={sqrt(4*KB*TK)}
+.param GN={sqrt(2*QE*R0*P)*M*sqrt(F)/EN1}
+.param SEL=1
+.step param SEL list 1 2 3
+
+Vopt opt 0 {P} AC 1
+Ropt opt 0 1G noiseless
+
+* 1-ohm resistor : thermal noise sqrt(4kT) = 0.1287 nV/rtHz is the noise "seed"
+Rn1 n1 0 1
+
+* SEL=1 : G source
+G1 0 out n1 0 {GN*(SEL==1)}
+* SEL=2 : B source with a constant factor
+B2 0 out I=V(n1)*{GN*(SEL==2)}
+* SEL=3 : B source whose factor depends on the node voltage V(opt)
+B3 0 out I=V(n1)*sqrt(2*{QE}*{R0}*V(opt))*{M*sqrt(F)/EN1*(SEL==3)}
+
+RL out 0 100k noiseless
+
+.noise V(out) Vopt dec 20 1k 1Meg
+.meas NOISE onoise_10k FIND V(onoise) AT 10k
+.end

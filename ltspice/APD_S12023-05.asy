@@ -1,0 +1,33 @@
+Version 4
+SymbolType CELL
+LINE Normal 0 0 0 32
+LINE Normal -16 32 16 32
+LINE Normal -16 64 16 64
+LINE Normal -16 64 0 32
+LINE Normal 16 64 0 32
+LINE Normal 0 64 0 96
+LINE Normal -80 48 -56 48
+LINE Normal -56 48 -56 16
+LINE Normal -56 16 -24 36
+LINE Normal -24 36 -34 36
+LINE Normal -24 36 -29 28
+LINE Normal -56 48 -24 64
+LINE Normal -24 64 -34 64
+LINE Normal -24 64 -29 56
+WINDOW 0 24 24 Left 2
+WINDOW 3 24 72 Left 2
+WINDOW 123 -80 112 Left 1
+SYMATTR Prefix X
+SYMATTR Value APD_S12023_05
+SYMATTR SpiceLine PDC=10n GAIN=100 R0=0.5 KION=0.0203 IDS=50p IDG=0.5p CD=2p
+SYMATTR ModelFile APD_S12023-05.lib
+SYMATTR Description Si APD noise model (Hamamatsu S12023-05 typ.). OPT pin: 1 V = 1 W optical power.
+PIN 0 0 NONE 8
+PINATTR PinName K
+PINATTR SpiceOrder 1
+PIN 0 96 NONE 8
+PINATTR PinName A
+PINATTR SpiceOrder 2
+PIN -80 48 NONE 8
+PINATTR PinName OPT
+PINATTR SpiceOrder 3

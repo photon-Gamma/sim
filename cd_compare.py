@@ -17,7 +17,8 @@ for cd in CDS:
         m=[snr(M) for M in Ms],
         cf={M:[(tia_char(c),snr(M,Cf=c)) for c in Cfs] for M in [50,300]},
         gbw={M:[(tia_char(Cf0,g),snr(M,GBW=g)) for g in GBWs] for M in [50,300]},
-        pulse_cf=[(c,tia_char(c),G_TOTAL*q*Rf*pulse(c)) for c in [0.2e-12,0.5e-12,2e-12,8e-12]],
+        # 位相余裕 45° 以上の条件だけ波形を計算・表示する
+        pulse_cf=[(c,tia_char(c),G_TOTAL*q*Rf*pulse(c)) for c in [0.3e-12,0.5e-12,1e-12,2e-12,8e-12] if tia_char(c)["pm"]>=45],
     )
 Cd=80e-12
 
@@ -45,7 +46,7 @@ for cd in CDS:
     for c,ch,v in R[cd]["pulse_cf"]:
         n=int(3e-6*FS); ls="-" if cd==5e-12 else ":"
         ax.plot(t[:n]*1e6,v[:n]*1e3,ls,lw=1.6,label=f"C_d={cd*1e12:g} pF, C_f={c*1e12:g} pF（位相余裕 {ch['pm']:.0f}°）")
-ax.set_xlim(0,2); ax.set_xlabel("時間 [µs]"); ax.set_ylabel("出力 [mV]"); ax.set_title("光子 1 個の出力波形（GBW = 145 MHz、G = 1e4）")
+ax.set_xlim(0,2); ax.set_xlabel("時間 [µs]"); ax.set_ylabel("出力 [mV]"); ax.set_title("光子 1 個の出力波形（GBW = 145 MHz、G = 1e4、位相余裕 45° 未満は非表示）")
 ax.grid(True,alpha=.3); ax.legend(fontsize=7)
 fig.suptitle("APD 端子間容量 C_d = 80 pF と 5 pF の比較（TIA のみ、トータルゲイン 1e4 固定）",fontsize=13)
 fig.tight_layout(); fig.savefig("images/fig11_cd_compare.png"); plt.close()

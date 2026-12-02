@@ -1,0 +1,29 @@
+* ============================================================================
+* OPAMP_1POLE_NOISE : single-pole op amp with noise sources
+*   Same structure as the Python calculation (noise_calc.py).
+*   Defaults are AD8065 datasheet Rev. L values [12]:
+*     A0 = 113 dB, GBW = 145 MHz (G=+1 -3 dB bandwidth used as GBW),
+*     en = 7 nV/rtHz, in = 0.6 fA/rtHz, Ccm = 2.1 pF, Cdiff = 4.5 pF
+*   No 1/f noise (AD8065 1/f corner is not given as a number in the datasheet).
+*   Pins: INP INN OUT  (no supply pins, ideal output)
+*   Use it to compare with the official ADI AD8065 model.
+* ============================================================================
+.subckt OPAMP_1POLE_NOISE INP INN OUT params: A0=446684 GBW=145Meg ENV=7n INC=0.6f CCM=2.1p CDIFF=4.5p TK=300.15
+.param KB=1.380649e-23
+.param EN1={sqrt(4*KB*TK*1)}
+* input capacitance
+Ccm1 INP 0 {CCM}
+Ccm2 INN 0 {CCM}
+Cdif INP INN {CDIFF}
+* voltage noise en, in series with the non-inverting input
+Rne ne 0 1
+Een INPI INP ne 0 {ENV/EN1}
+* current noise in, injected at the inverting input
+Rni ni 0 1
+Gin INN 0 ni 0 {INC/EN1}
+* open-loop gain A(f) = A0 / (1 + j f A0/GBW)
+Ggm 0 n1 INPI INN 1
+Rro n1 0 {A0} noiseless
+Cpo n1 0 {1/(2*pi*GBW)}
+Eout OUT 0 n1 0 1
+.ends OPAMP_1POLE_NOISE

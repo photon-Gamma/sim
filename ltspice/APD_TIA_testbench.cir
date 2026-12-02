@@ -1,0 +1,43 @@
+* APD (S8664-55) + TIA testbench  (same circuit as APD_TIA.asc)
+* Open in LTspice with File > Open (file type: Netlists) and Run.
+* Expected results: see section 6 of APD_LTspice_model_guide.md
+.include APD_S8664-55.lib
+.include OPAMP_1POLE_NOISE.lib
+
+* --- conditions ---
+.param P=10n        ; optical power [W] at 420 nm
+.param VR=389.33    ; APD reverse bias [V] (M=50 at 25 C)
+.param TA=25        ; APD temperature [C]
+
+* --- optical input: DC P, AC 1 (= 1 W) ---
+Vopt opt 0 {P} AC 1
+
+* --- APD and reverse bias ---
+Vhv hv 0 {VR}
+Rb hv k 10k
+Cbyp k 0 10n
+XAPD k inm opt APD_S8664_55 params: VR={VR} TA={TA} PDC={P}
+
+* --- TIA ---
+Rf inm out 100k
+Cf inm out 2p
+Cstray inm 0 0.5p
+XU1 0 inm out OPAMP_1POLE_NOISE
+* To use the ADI AD8065 model instead, delete XU1 above and enable these lines.
+* (match pin order and supply pins to the .subckt line in the model file)
+*.include AD8065.cir
+*XU1 0 inm vp vn out AD8065
+*Vp vp 0 5
+*Vn vn 0 -5
+
+* --- analyses (LTspice runs one analysis at a time: enable only one) ---
+*.op
+.noise V(out) Vopt dec 100 1 1G
+*.ac dec 100 1k 1G
+* results written to the .log file (View > SPICE Error Log)
+.meas NOISE vn_total INTEG V(onoise)
+.meas NOISE nep_10k FIND V(inoise) AT 10k
+.meas NOISE onoise_10k FIND V(onoise) AT 10k
+* To sweep the bias (M = 22, 50, 90, 156, 367):
+*.step param VR list 360 389.33 405 415.33 425
+.end

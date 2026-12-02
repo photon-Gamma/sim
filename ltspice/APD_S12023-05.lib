@@ -1,0 +1,67 @@
+* ============================================================================
+* APD_S12023_05 : Si APD noise model (LTspice subcircuit)
+*   Reference device : Hamamatsu S12023-05 (Typ., Ta=25 C, lambda=800 nm) [9]
+*   Noise equations  : Hamamatsu "Si APD" technical information, Eq. 2-2, 2-3 [10]
+*       In^2 = 2q (IL + Idg) B M^2 F + 2q Ids B
+*       F    = k M + (1-k)(2 - 1/M)                         (McIntyre [1])
+*   [n] = reference number in the model guide document (APD_LTspice_model_guide.md)
+*
+* Pins
+*   K   : cathode (to the positive high-voltage bias)
+*   A   : anode   (to the TIA inverting input)
+*   OPT : optical input. V(OPT) in volts = incident optical power in watts (>= 0).
+*         Use the voltage source driving OPT as the input source for .ac/.noise.
+*         Then .noise "inoise" is the NEP in W/rtHz.
+*         The shot-noise level is set by parameter PDC (DC optical power).
+*         Keep PDC equal to the DC value of V(OPT), e.g. use .param P=10n and
+*         set both the OPT source DC value and PDC to {P}.
+*
+* Parameters (source / status)
+*   PDC   DC optical power for noise [W]    10n     use condition (= DC of V(OPT))
+*   GAIN  multiplication factor M           100     [9] Typ.
+*         (named GAIN because "M" can mean device multiplicity in SPICE)
+*   R0    responsivity at M=1 [A/W]          0.5     [9] lambda=800 nm
+*   KION  ionization ratio k                 0.0203  derived from x=0.3 [9][10]
+*   IDS   surface dark current (not mult.)   50p     assumption (half of ID=0.1nA [9])
+*   IDG   bulk dark current (multiplied)     0.5p    assumption (half of ID / M)
+*   CD    terminal capacitance [F]           2p      [9] M=100, f=1 MHz
+*   TK    temperature of noise resistors [K] 300.15  = LTspice default 27 C
+*
+* Notes
+*   - GAIN is NOT computed from the bias voltage. Read M at your bias voltage
+*     from the datasheet "gain vs reverse voltage" curve and pass it in.
+*   - Noise appears only in .noise analysis (not in .tran).
+*   - If you change .temp, change TK to match.
+* ============================================================================
+.subckt APD_S12023_05 K A OPT params: PDC=10n GAIN=100 R0=0.5 KION=0.0203 IDS=50p IDG=0.5p CD=2p TK=300.15
+.param QE=1.602176634e-19 KB=1.380649e-23
+.param FX={KION*GAIN + (1-KION)*(2-1/GAIN)}
+.param EN1={sqrt(4*KB*TK*1)}
+.param GN1={sqrt(2*QE*(R0*PDC + IDG)*GAIN*GAIN*FX)/EN1}
+.param GN2={sqrt(2*QE*IDS)/EN1}
+*
+* (1) Signal + dark current, flowing K -> A (reverse current)
+*     I = R0*GAIN*P + IDS + IDG*GAIN
+Bsig K A I=R0*GAIN*V(OPT) + IDS + IDG*GAIN
+*
+* (2) Multiplied shot noise 2q(IL+Idg)M^2F
+*     Thermal noise of the 1-ohm resistor Rn1, sqrt(4kT) V/rtHz, is scaled into
+*     a current by a linear VCCS. V(n1) is 0 at DC, so it carries noise only.
+*     (A B-source here was found not to contribute in LTspice 24 .noise.)
+Rn1 n1 0 1
+Gn1 K A n1 0 {GN1}
+*
+* (3) Non-multiplied shot noise 2q*Ids
+Rn2 n2 0 1
+Gn2 K A n2 0 {GN2}
+*
+* (4) Terminal capacitance
+Cd K A {CD}
+*
+* (5) Junction diode for forward-bias behaviour (negligible in reverse bias)
+Dpn A K DAPD
+.model DAPD D(Is=1e-15 N=1)
+*
+* (6) Keeps the OPT node from floating (noiseless)
+Ropt OPT 0 1G noiseless
+.ends APD_S12023_05

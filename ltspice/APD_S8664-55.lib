@@ -1,0 +1,77 @@
+* ============================================================================
+* APD_S8664_55 : Si APD noise model with gain-vs-voltage (LTspice subcircuit)
+*   Reference device : Hamamatsu S8664-55 (5x5 mm, Typ., Ta=25 C, lambda=420 nm) [9]
+*   Noise equations  : Hamamatsu "Si APD" technical information, Eq. 2-2, 2-3 [10]
+*       In^2 = 2q (IL + Idg) B M^2 F + 2q Ids B
+*       F    = k M + (1-k)(2 - 1/M)                         (McIntyre [1])
+*   Gain vs voltage  : Musienko empirical formula, INSTR-17 [18]
+*       M(V) = b / ( a * (exp(b*(VB - V)) - 1) )
+*       a, b, VB = fit values for Hamamatsu S8148 (5x5 mm, CMS ECAL APD) [18][20]
+*       used for S8664-55 as an assumption (same 80 pF / M=50 class [9][19])
+*   Temperature      : VB(Ta) = VB25 + 0.78 V/C * (Ta - 25)   (VBR temp. coeff. [9])
+*   [n] = reference number in APD_LTspice_model_guide.md
+*
+* Pins
+*   K   : cathode (to the positive high-voltage bias)
+*   A   : anode   (to the TIA inverting input)
+*   OPT : optical input. V(OPT) in volts = optical power in watts (>= 0).
+*
+* Parameters (source / status)
+*   VR    reverse bias across the APD [V]   389.33  -> M = 50 at 25 C (use condition)
+*   TA    APD temperature [C]               25      use condition
+*   PDC   DC optical power for noise [W]    10n     must equal DC of V(OPT)
+*   R0    responsivity at M=1 [A/W]         0.24    [9] lambda=420 nm
+*   X     excess noise index x              0.2     [9] lambda=420 nm, M=50
+*   MSPEC gain at which x, ID, Ct are given 50      [9]
+*   IDS   surface dark current (not mult.)  2.5n    assumption (half of ID=5 nA [9])
+*   IDG   bulk dark current (multiplied)    50p     assumption (half of ID / MSPEC)
+*   CD    terminal capacitance [F]          80p     [9] at M=50
+*   VB25  fit parameter VB at 25 C [V]      433.26  [18] (S8148 fit; assumed 25 C)
+*   AM    fit parameter a [1/V]             3.07e-4 [18]
+*   BM    fit parameter b [1/V]             1.69e-2 [18]
+*   DVBDT temperature coefficient [V/C]     0.78    [9]
+*   TK    temperature of noise resistors[K] 300.15  = LTspice default 27 C
+*
+* Notes
+*   - Gain is computed from parameter VR (not from the node voltage). Set the bias
+*     source to the same value, e.g. .param VR=389.33 and Vhv = {VR}.
+*     The drop across the bias resistor (I*Rb) is neglected.
+*   - The empirical formula is intended for M ~ 20 to 300 [18].
+*   - Noise appears only in .noise analysis (not in .tran).
+* ============================================================================
+.subckt APD_S8664_55 K A OPT params: VR=389.33 TA=25 PDC=10n R0=0.24 X=0.2 MSPEC=50
++ IDS=2.5n IDG=50p CD=80p VB25=433.26 AM=3.07e-4 BM=1.69e-2 DVBDT=0.78 TK=300.15
+.param QE=1.602176634e-19 KB=1.380649e-23
+.param VBT={VB25 + DVBDT*(TA-25)}
+.param GAIN={BM/(AM*(exp(BM*(VBT-VR)) - 1))}
+.param KION={(pow(MSPEC,X) - (2-1/MSPEC))/(MSPEC - (2-1/MSPEC))}
+.param FX={KION*GAIN + (1-KION)*(2-1/GAIN)}
+.param EN1={sqrt(4*KB*TK*1)}
+.param GN1={sqrt(2*QE*(R0*PDC + IDG)*GAIN*GAIN*FX)/EN1}
+.param GN2={sqrt(2*QE*IDS)/EN1}
+*
+* (1) Signal + dark current, flowing K -> A (reverse current)
+Bsig K A I=R0*GAIN*V(OPT) + IDS + IDG*GAIN
+*
+* (2) Multiplied shot noise 2q(IL+Idg)M^2F : 1-ohm thermal noise scaled by a VCCS
+Rn1 n1 0 1
+Gn1 K A n1 0 {GN1}
+*
+* (3) Non-multiplied shot noise 2q*Ids
+Rn2 n2 0 1
+Gn2 K A n2 0 {GN2}
+*
+* (4) Terminal capacitance (value at M=50)
+Cd K A {CD}
+*
+* (5) Junction diode for forward-bias behaviour (negligible in reverse bias)
+Dpn A K DAPD
+.model DAPD D(Is=1e-15 N=1)
+*
+* (6) Keeps the OPT node from floating (noiseless)
+Ropt OPT 0 1G noiseless
+*
+* (7) Monitor nodes: V(xapd:mon_gain) = M, V(xapd:mon_f) = F  (via .op / .noise)
+Vmg mon_gain 0 {GAIN}
+Vmf mon_f 0 {FX}
+.ends APD_S8664_55
