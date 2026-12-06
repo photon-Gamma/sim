@@ -1,0 +1,66 @@
+LTspice 26.0.2 for MacOS
+Circuit: /Users/koki/Library/CloudStorage/OneDrive-個人用/ノイズ/ltspice/APD_TIA_B.net
+Start Time: Sun Dec  6 17:52:38 2026
+
+.step nmode=0
+solver = Normal
+Maximum thread count: 8
+tnom = 27
+temp = 27
+method = trap
+Direct Newton iteration succeeded in finding operating point.
+
+.step nmode=1
+Direct Newton iteration succeeded in finding operating point.
+
+.step nmode=2
+Direct Newton iteration succeeded in finding operating point.
+
+.step nmode=3
+Direct Newton iteration succeeded in finding operating point.
+
+.step nmode=4
+Direct Newton iteration succeeded in finding operating point.
+
+.step nmode=5
+Direct Newton iteration succeeded in finding operating point.
+
+.step nmode=6
+Direct Newton iteration succeeded in finding operating point.
+Total elapsed time: 0.582 seconds.
+
+Files loaded:
+/Users/koki/Library/CloudStorage/OneDrive-個人用/ノイズ/ltspice/APD_TIA_B.net
+/Users/koki/Library/CloudStorage/OneDrive-個人用/ノイズ/ltspice/APD_S8664-55_B.lib
+/Users/koki/Library/CloudStorage/OneDrive-個人用/ノイズ/ltspice/OPAMP_1POLE_NOISE.lib
+
+
+Measurement: vn_total
+  step	INTEG(V(onoise))	FROM	TO
+     1	0.000737935466742	1	1000000000
+     2	0.000737935466742	1	1000000000
+     3	0.000737935466742	1	1000000000
+     4	0.000737935466742	1	1000000000
+     5	0.000737935466742	1	1000000000
+     6	0.000737935466742	1	1000000000
+     7	0.000737935466742	1	1000000000
+
+Measurement: nep_10k
+  step	V(inoise) 	at
+     1	1.76141504269e-13	10000
+     2	1.76141504269e-13	10000
+     3	1.76141504269e-13	10000
+     4	1.76141504269e-13	10000
+     5	1.76141504269e-13	10000
+     6	1.76141504269e-13	10000
+     7	1.76141504269e-13	10000
+
+Measurement: onoise_10k
+  step	V(onoise) 	at
+     1	2.09718280075e-07	10000
+     2	2.09718280075e-07	10000
+     3	2.09718280075e-07	10000
+     4	2.09718280075e-07	10000
+     5	2.09718280075e-07	10000
+     6	2.09718280075e-07	10000
+     7	2.09718280075e-07	10000

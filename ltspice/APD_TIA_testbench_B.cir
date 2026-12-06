@@ -1,0 +1,46 @@
+* APD (S8664-55) + TIA : B-source noise test  (same circuit as APD_TIA_testbench.cir)
+* The APD noise current is written in 7 ways (NMODE 0-6, see APD_S8664-55_B.lib).
+* Open in LTspice (File > Open, file type: Netlists), Run, then View > SPICE Error Log.
+*
+* Expected values (M = 50, 10 nW, 420 nm, Cf = 2 pF), from expected_B.py:
+*                            vn_total     onoise_10k        nep_10k
+*   noise works            737.9 uV    209.72 nV/rtHz    176.14 fW/rtHz
+*   multiplied noise lost  701.4 uV     41.60 nV/rtHz     34.94 fW/rtHz
+* NMODE 0 (G source) must give the "works" row. Compare every other mode with it.
+.include APD_S8664-55_B.lib
+.include OPAMP_1POLE_NOISE.lib
+
+* --- conditions ---
+.param P=10n        ; optical power [W] at 420 nm (DC of Vopt and PDC of XAPD)
+.param VR=389.33    ; APD reverse bias [V] (M=50 at 25 C)
+.param TA=25        ; APD temperature [C]
+.param NMODE=0
+.step param NMODE list 0 1 2 3 4 5 6
+
+* --- optical input: DC P, AC 1 (= 1 W) ---
+Vopt opt 0 {P} AC 1
+
+* --- APD and reverse bias ---
+Vhv hv 0 {VR}
+Rb hv k 10k
+Cbyp k 0 10n
+XAPD k inm opt APD_S8664_55_B params: NMODE={NMODE} VR={VR} TA={TA} PDC={P}
+
+* --- TIA ---
+Rf inm out 100k
+Cf inm out 2p
+Cstray inm 0 0.5p
+XU1 0 inm out OPAMP_1POLE_NOISE
+
+* --- analyses (one at a time) ---
+.noise V(out) Vopt dec 100 1 1G
+.meas NOISE vn_total INTEG V(onoise)
+.meas NOISE nep_10k FIND V(inoise) AT 10k
+.meas NOISE onoise_10k FIND V(onoise) AT 10k
+*
+* Extra checks (enable one, comment out .noise and .step):
+* (a) Does mode 5/6 depend on the DC of V(OPT)?  .step param P list 0 1n 10n 100n
+*     with NMODE=5: onoise_10k should follow sqrt(R0*P + IDG).
+*     (P = 0 leaves only IDG = 50 pA: about 0.30 pA/rtHz of multiplied noise)
+* (b) Operating point:  .op  -> check V(xapd:mon_gain)=50, V(xapd:mon_gn1)=0.01609, V(opt)=1e-08
+.end

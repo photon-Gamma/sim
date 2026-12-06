@@ -1,0 +1,35 @@
+* APD (S8664-55) + TIA : what happens when the light level given to the noise model is wrong
+* Uses APD_S8664-55_B.lib.  Two .step lines run every combination.
+*   NMODE=0 : G source. Noise level from PDC, fixed here at 10 nW (left unchanged on purpose)
+*   NMODE=5 : B source. Noise level follows the DC value of V(OPT)
+*   DCON=0  : Vopt has no DC value (AC 1 only) -> mode 5 sees V(OPT)=0
+* Expected onoise_10k [nV/rtHz] (from expected_PDC.py):
+*   P       mode5,DCON=1 (correct)   mode0 (PDC=10n fixed)   mode5,DCON=0
+*   1n          82.05                     209.72                  50.92
+*   10n        209.72                     209.72                  50.92
+*   100n       645.36                     209.72                  50.92
+*   1u        2035.09                     209.72                  50.92
+* Open in LTspice (File > Open, file type: Netlists), Run, then View > SPICE Error Log.
+.include APD_S8664-55_B.lib
+.include OPAMP_1POLE_NOISE.lib
+
+.param P=10n VR=389.33 TA=25 NMODE=5 DCON=1
+.step param P list 1n 10n 100n 1u
+.step param NMODE list 0 5
+* For the DC=0 check, set DCON=0 above and run again.
+
+Vopt opt 0 {P*DCON} AC 1
+Vhv hv 0 {VR}
+Rb hv k 10k
+Cbyp k 0 10n
+XAPD k inm opt APD_S8664_55_B params: NMODE={NMODE} VR={VR} TA={TA} PDC=10n
+
+Rf inm out 100k
+Cf inm out 2p
+Cstray inm 0 0.5p
+XU1 0 inm out OPAMP_1POLE_NOISE
+
+.noise V(out) Vopt dec 100 1 1G
+.meas NOISE vn_total INTEG V(onoise)
+.meas NOISE onoise_10k FIND V(onoise) AT 10k
+.end

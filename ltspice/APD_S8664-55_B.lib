@@ -1,0 +1,77 @@
+* ============================================================================
+* APD_S8664_55_B : B-source version of APD_S8664_55, for finding out why the
+*                  B-source noise injection did not appear in LTspice .noise
+*
+*   Same device, same equations and same parameters as APD_S8664-55.lib.
+*   Only the multiplied shot noise 2q(IL+Idg)M^2F is written in different ways,
+*   selected by parameter NMODE. Everything else is identical:
+*     - signal + dark current  : Bsig (B source, as in the G version)
+*     - surface dark-current noise 2q*Ids : Gn2 (G source, all modes)
+*
+*   NMODE  how the multiplied noise current is written            tests
+*   -----  ----------------------------------------------------   ---------------------------
+*     0    G source   Gn1 K A n1 0 {GN1}                          reference (= G version)
+*     1    B source   I = V(n1) * GN1                              B source at all
+*     2    B source   I = V(n1) * sqrt(KSQ) / EN1                  sqrt() inside a B source
+*     3    B source   I = V(n1) * GN1 * V(c)/PDC                   product with another node
+*                     (V(c) = PDC from an internal DC source)
+*     4    B source   I = V(n1) * GN1 * V(OPT)/PDC                 product with the OPT node
+*                     (OPT is driven by the .noise input source Vopt)
+*     5    B source   I = V(n1) * sqrt(2q(R0*V(OPT)+IDG)M^2F)/EN1  first (failed) form
+*     6    form 5 added into Bsig (one B source for signal + noise)
+*
+*   At the operating point every mode gives the same small-signal gain dI/dV(n1) = GN1.
+*   If LTspice linearises the B source correctly, all modes give the same .noise result.
+*   Modes 4 to 6 follow V(OPT), so PDC is not needed for them (PDC is still used by
+*   modes 0 to 3 and for the reference value).
+*
+*   Pins and other parameters: see APD_S8664-55.lib and APD_LTspice_model_guide.md.
+* ============================================================================
+.subckt APD_S8664_55_B K A OPT params: NMODE=5 VR=389.33 TA=25 PDC=10n R0=0.24 X=0.2 MSPEC=50
++ IDS=2.5n IDG=50p CD=80p VB25=433.26 AM=3.07e-4 BM=1.69e-2 DVBDT=0.78 TK=300.15
+.param QE=1.602176634e-19 KB=1.380649e-23
+.param VBT={VB25 + DVBDT*(TA-25)}
+.param GAIN={BM/(AM*(exp(BM*(VBT-VR)) - 1))}
+.param KION={(pow(MSPEC,X) - (2-1/MSPEC))/(MSPEC - (2-1/MSPEC))}
+.param FX={KION*GAIN + (1-KION)*(2-1/GAIN)}
+.param EN1={sqrt(4*KB*TK*1)}
+.param KSQ={2*QE*(R0*PDC + IDG)*GAIN*GAIN*FX}
+.param GN1={sqrt(KSQ)/EN1}
+.param GN2={sqrt(2*QE*IDS)/EN1}
+* mode switches (1 for the selected mode, 0 otherwise)
+.param S0={if(NMODE==0,1,0)} S1={if(NMODE==1,1,0)} S2={if(NMODE==2,1,0)} S3={if(NMODE==3,1,0)}
+.param S4={if(NMODE==4,1,0)} S5={if(NMODE==5,1,0)} S6={if(NMODE==6,1,0)}
+*
+* (1) Signal + dark current, K -> A.  Mode 6 adds the noise term here.
+Bsig K A I=R0*GAIN*V(OPT) + IDS + IDG*GAIN + S6*V(n1)*sqrt(2*QE*(R0*V(OPT) + IDG)*GAIN*GAIN*FX)/EN1
+*
+* (2) Multiplied shot noise. Seed: 1-ohm thermal noise sqrt(4kT) = 0.1287 nV/rtHz
+Rn1 n1 0 1
+Gm0 K A n1 0 {GN1*S0}
+Bm1 K A I=S1*V(n1)*GN1
+Bm2 K A I=S2*V(n1)*sqrt(KSQ)/EN1
+Bm3 K A I=S3*V(n1)*GN1*V(c)/PDC
+Bm4 K A I=S4*V(n1)*GN1*V(OPT)/PDC
+Bm5 K A I=S5*V(n1)*sqrt(2*QE*(R0*V(OPT) + IDG)*GAIN*GAIN*FX)/EN1
+* internal DC node for mode 3 (not connected to anything outside)
+Vc c 0 {PDC}
+*
+* (3) Non-multiplied shot noise 2q*Ids (G source in every mode)
+Rn2 n2 0 1
+Gn2 K A n2 0 {GN2}
+*
+* (4) Terminal capacitance (value at M=50)
+Cd K A {CD}
+*
+* (5) Junction diode for forward-bias behaviour (negligible in reverse bias)
+Dpn A K DAPDB
+.model DAPDB D(Is=1e-15 N=1)
+*
+* (6) Keeps the OPT node from floating (noiseless)
+Ropt OPT 0 1G noiseless
+*
+* (7) Monitor nodes: V(xapd:mon_gain) = M, V(xapd:mon_f) = F, V(xapd:mon_gn1) = GN1 [S]
+Vmg mon_gain 0 {GAIN}
+Vmf mon_f 0 {FX}
+Vmn mon_gn1 0 {GN1}
+.ends APD_S8664_55_B
